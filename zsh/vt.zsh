@@ -1,19 +1,22 @@
 # Helpers for working inside the SDKZ container. Sourced from zshrc only when
 # SDKZ_IMAGE_VERSION is set, so these never appear on the host.
 
-# Locates the workspace's apps directory. Walks up from the current directory
-# first, so it works from anywhere inside the workspace, and falls back to the
-# one workspace folder under the west topdir. Used by vtbuild and its completion.
+# Locates the workspace's apps directory: the apps folder beside west.yml in the
+# manifest repo. Requiring west.yml skips repos cloned under apps that carry
+# their own apps folder (sdkz_sales_demo/apps/marine), which would otherwise be
+# found first. Walks up from the current directory, so it works from anywhere
+# inside the manifest repo, and falls back to the one workspace folder under the
+# west topdir for the rest of the workspace. Used by vtbuild and its completion.
 vt-apps-dir() {
   local dir=$PWD
   while [[ $dir != / ]]; do
-    [[ -d $dir/apps ]] && { print -r -- $dir/apps; return 0 }
+    [[ -d $dir/apps && -f $dir/west.yml ]] && { print -r -- $dir/apps; return 0 }
     dir=${dir:h}
   done
 
   local topdir
   topdir=$(west topdir 2>/dev/null) || return 1
-  local -a found=($topdir/*/apps(N/))
+  local -a found=($topdir/*/apps(N/e+'[[ -f $REPLY:h/west.yml ]]'+))
   (( $#found )) && { print -r -- $found[1]; return 0 }
   return 1
 }

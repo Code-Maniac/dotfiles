@@ -82,6 +82,10 @@
     # what makes a project's .vscode/launch.json cortex-debug entries work in nvim.
     # The adapter itself comes from mason (Open VSX), installed on first launch.
     nodejs,
+    # snacks.nvim's image support uses magick/identify to read image sizes and
+    # convert anything that is not a PNG; without it only PNGs display.
+    # (vim/astronvim/lua/plugins/snacks-image.lua covers getting them to kitty.)
+    { dnf: ImageMagick, else: imagemagick },
     # zshrc sources /usr/share/autojump/autojump.sh unconditionally on debian
     # based systems, so this is needed or every shell starts with an error.
     { dnf: autojump-zsh, else: autojump }]

@@ -69,12 +69,21 @@ check-start() {
 # `check-week` is this week, Monday to today, with today ending at the current
 # time. `check-week n` is n weeks ago, Monday to Sunday. Reads the whole journal
 # rather than only the current boot, as a week may span a reboot.
+# `--total` prints only the week's total instead, as <hours>:<minutes>:<seconds>,
+# summing each day's start to end. A day with a ? in it can't be counted, and is
+# named after the total.
 check-week() {
-  local weeks=${1:-0}
-  if [[ $weeks != <-> ]]; then
-    print -u2 "usage: check-week [weeks ago]"
-    return 1
-  fi
+  local weeks=0 total=0 arg
+  for arg; do
+    case $arg in
+      --total) total=1 ;;
+      <->) weeks=$arg ;;
+      *)
+        print -u2 "usage: check-week [--total] [weeks ago]"
+        return 1
+        ;;
+    esac
+  done
 
   local today=$(date +%F)
   local day=$(date -d "today - $(( $(date +%u) - 1 + weeks * 7 )) days" +%F)
@@ -84,14 +93,14 @@ check-week() {
   local -a events
   events=(${(f)"$(_power_events $day $(date -d "$last + 1 day" +%F))"})
 
-  local -a starts ends
-  local start end
+  local -a starts ends uncounted
+  local start end seconds=0
   while [[ ! $day > $last ]]; do
     starts=(${(o)${(M)events:#${day}T* (wake|boot)}})
     ends=(${(o)${(M)events:#${day}T* (sleep|shutdown)}})
 
     if [[ $day != $today ]] && (( ! ${#starts} && ! ${#ends} )); then
-      print "$(date -d $day +%A): None"
+      (( total )) || print "$(date -d $day +%A): None"
     else
       start='?'
       (( ${#starts} )) && start=${${starts[1]%% *}#*T}
@@ -103,8 +112,20 @@ check-week() {
         (( ${#ends} )) && end=${${ends[-1]%% *}#*T}
       fi
 
-      print "$(date -d $day +%A): $start - $end"
+      (( total )) || print "$(date -d $day +%A): $start - $end"
+
+      if [[ $start == '?' || $end == '?' ]]; then
+        uncounted+=($(date -d $day +%A))
+      else
+        (( seconds += $(date -d "$day $end" +%s) - $(date -d "$day $start" +%s) ))
+      fi
     fi
     day=$(date -d "$day + 1 day" +%F)
   done
+
+  if (( total )); then
+    printf '%d:%02d:%02d' $(( seconds / 3600 )) $(( seconds % 3600 / 60 )) $(( seconds % 60 ))
+    (( ${#uncounted} )) && printf ' (not counting %s)' ${(j:, :)uncounted}
+    print
+  fi
 }

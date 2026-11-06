@@ -16,3 +16,5 @@ fonts/.uuid
 
 docker/veethree-workspace/.env
 docker/veethree-workspace/.env.*
+
+*__pycache__*
