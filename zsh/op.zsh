@@ -6,13 +6,12 @@
 # On the host the project is ~/projects/<name>, the same place p looks.
 #
 # Inside the SDKZ container it is a directory under the workspace's apps folder,
-# then its modules folder, the first that has one winning. --west instead looks
-# the name up amongst every project in the resolved west manifest - zephyr, hal
-# modules and the rest, not just the workspace's own apps and modules.
+# else a cloned west project of that name. --west looks the name up amongst west
+# projects only, including ones that are in the manifest but not cloned.
 #
-# --sample looks for a sample within the workspace root (its modules, not zephyr
-# or the other west projects beside it): a directory under a samples/ folder with
-# a CMakeLists.txt and a prj.conf or sample.yaml. The name matches the
+# --sample looks for a sample in any cloned west project, zephyr included: a
+# directory below the samples/ folder at the project's root with a
+# CMakeLists.txt and a prj.conf or sample.yaml. The name matches the
 # end of its path, so `blinky` or `basic/blinky`, and one whose whole path below
 # samples/ is the name wins. An ambiguous name lists the matches so a longer one
 # can be given.
@@ -46,7 +45,7 @@ op() {
         print "usage: op [--west | --sample] [--splits] <name>"
         print "       op --here"
         print "  host       open ~/projects/<name>"
-        print "  container  open apps/<name>, else modules/<name>"
+        print "  container  open apps/<name>, else the west project <name>"
         print "  --west     container only: any project in the west manifest"
         print "  --sample   container only: a sample within the workspace, e.g. hello-nafe"
         print "  --splits   also split the window | and then -"
@@ -138,12 +137,15 @@ op() {
       dir=$matches[1]
       name=${dir:t}
     else
-      local root
-      for root in "$(vt-apps-dir 2>/dev/null)" "$(vt-modules-dir 2>/dev/null)"; do
-        [[ -n $root && -d $root/$name ]] && { dir=$root/$name; break }
-      done
+      local apps
+      apps=$(vt-apps-dir 2>/dev/null)
+      if [[ -n $apps && -d $apps/$name ]]; then
+        dir=$apps/$name
+      else
+        dir=$(vt-project-dir $name 2>/dev/null)
+      fi
       if [[ -z $dir ]]; then
-        print -u2 "op: no app or module '$name' (try --west for other west projects)"
+        print -u2 "op: no app or cloned west project '$name'"
         return 1
       fi
     fi
@@ -164,17 +166,20 @@ op() {
   tmux select-pane -t "$main"
 }
 
-# The workspace root: the manifest project, which holds apps/ and modules/.
-_op-workspace() { west list -f '{abspath}' manifest 2>/dev/null }
+# The west topdir, which sample paths are shown relative to.
+_op-workspace() { west topdir 2>/dev/null }
 
-# Every sample directory under the workspace root, one absolute path per line.
-# Also used by the completion.
+# Every sample directory in the workspace, one absolute path per line: below the
+# samples folder at the root of each cloned west project (the same folders the
+# sample helper in vt.zsh uses), at any depth. Also used by the completion.
 _op-samples() {
-  local root file
-  root=$(_op-workspace)
-  [[ -d $root ]] || return 1
-  for file in ${(f)"$(find $root \( -name build -o -name .git \) -prune -o \
-      -name CMakeLists.txt -path '*/samples/*' -print 2>/dev/null)"}; do
-    [[ -f ${file:h}/prj.conf || -f ${file:h}/sample.yaml ]] && print -r -- ${file:h}
+  local line root file
+  for line in ${(f)"$(_vt-projects)"}; do
+    root=${line#* }/samples
+    [[ -d $root ]] || continue
+    for file in ${(f)"$(find $root \( -name build -o -name .git \) -prune -o \
+        -name CMakeLists.txt -print 2>/dev/null)"}; do
+      [[ -f ${file:h}/prj.conf || -f ${file:h}/sample.yaml ]] && print -r -- ${file:h}
+    done
   done | sort
 }

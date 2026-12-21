@@ -10,8 +10,10 @@
 local by_filetype = {
   lua = { expandtab = true, shiftwidth = 2 },
   python = { expandtab = true, shiftwidth = 4 },
-  sh = { expandtab = true, shiftwidth = 2 },
-  zsh = { expandtab = true, shiftwidth = 2 },
+  -- shell matches shfmt's style in none-ls.lua, so a save does not reindent
+  sh = { expandtab = true, shiftwidth = 4 },
+  bash = { expandtab = true, shiftwidth = 4 },
+  zsh = { expandtab = true, shiftwidth = 4 },
   yaml = { expandtab = true, shiftwidth = 2 },
   json = { expandtab = true, shiftwidth = 2 },
   javascript = { expandtab = true, shiftwidth = 2 },

@@ -1,0 +1,44 @@
+#!/bin/bash
+
+BOOTLOADER_DIR="${HOME}/.chainOfTrustBeta"
+DEVICE="MIMXRT1166xxxxx:VT-RT1166"
+ADDRESS="0x30000000"
+
+help()
+{
+    echo "Usage:" "$(basename "${BASH_SOURCE[0]}")" "IMAGE"
+    echo "Flash an MCUboot IMAGE to ${ADDRESS} with LinkServer"
+    echo "IMAGE is a .bin in ${BOOTLOADER_DIR}, or a path to one"
+}
+
+# if help then print help. otherwise continue
+while getopts ":h" option; do
+    case $option in
+        h) # display help
+            help
+            exit;;
+    esac
+done
+
+if [[ $# -ne 1 ]]; then
+    help
+    exit 1
+fi
+
+IMAGE=$1
+if [[ ! -f ${IMAGE} ]]; then
+    IMAGE="${BOOTLOADER_DIR}/${IMAGE}"
+fi
+
+if [[ ! -f ${IMAGE} ]]; then
+    echo "$1 does not exist, here or in ${BOOTLOADER_DIR}"
+    exit 1
+fi
+
+if ! hash LinkServer &> /dev/null; then
+    echo "LinkServer is not installed"
+    exit 1
+fi
+
+echo "Flashing ${IMAGE} to ${ADDRESS}"
+LinkServer flash "${DEVICE}" load "${IMAGE}" --addr "${ADDRESS}"

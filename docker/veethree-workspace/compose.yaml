@@ -80,3 +80,11 @@ services:
       # directory is bound rather than the nodes, so a recreated node shows up here
       # without recreating the container.
       - /dev/mculink:/dev/mculink
+      # USB sticks the host has mounted, for usbupdate-copy. rslave so a stick
+      # mounted after the container starts shows up here too, and one ejected on
+      # the host goes away.
+      - type: bind
+        source: /run/media
+        target: /run/media
+        bind:
+          propagation: rslave

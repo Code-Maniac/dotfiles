@@ -1,0 +1,11 @@
+#compdef usbupdate-copy
+
+# Completes the app directory, then the names of the USB sticks mounted in
+# /run/media/<user>/.
+
+_arguments \
+  '(- *)'{-h,--help}'[show usage]' \
+  '--manu[copy usb_full_update instead of usb_update]' \
+  '--eject[eject the USB stick after copying]' \
+  '1:app directory:_files -/' \
+  '2:USB stick:{compadd -- /run/media/*/*(/N:t)}'

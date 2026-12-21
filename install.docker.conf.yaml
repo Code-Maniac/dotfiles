@@ -3,9 +3,10 @@
 # ./install picks this up automatically when SDKZ_IMAGE_VERSION is set. Command
 # line tools and their config only. Deliberately left out of here, and why:
 #
-#   rust           - no toolchain, and nothing cargo-installed. bat and ripgrep
-#                    come from the package manager instead; note that on
-#                    debian/ubuntu bat's binary is called batcat.
+#   rust           - nothing cargo-installed: bat and ripgrep come from the
+#                    package manager instead; note that on debian/ubuntu bat's
+#                    binary is called batcat. The toolchain itself is installed,
+#                    for Zephyr Rust apps - install-scripts/install-rust-zephyr.sh.
 #   GUI            - kitty, fonts, gnome-tweak-tool, spotify: no display to use
 #                    them on beyond the simulator's own VNC session.
 #   host installs  - docker, repo, kernel headers/devel, yocto site.conf. The
@@ -58,6 +59,9 @@
     # bridges the tmux socket over TCP where it cannot be bind mounted
     socat,
     tree-sitter-cli,
+    # shell script formatter, run through none-ls (vim/astronvim/lua/plugins/none-ls.lua).
+    # A system package rather than a mason one, like the rest of the tools here.
+    shfmt,
     # ~/.claude is bind mounted in, so the statusline set in settings.json runs
     # in here too, and it parses claude's json with jq. Without it the statusline
     # fails on every render in the container while working fine on the host.
@@ -113,6 +117,12 @@
     # ~/.claude is mounted in, but the program lives in ~/.local, which every
     # container recreate wipes. A no-op once installed.
     - [install-scripts/install-claude.sh, Installing Claude Code]
+    # Zephyr's Rust support (zephyr-lang-rust) needs rustup with the Cortex-M7
+    # target, and nvim's rust-analyzer needs the rust-analyzer and rust-src
+    # components. ~/.rustup and ~/.cargo are the container's own filesystem, so a
+    # recreated container needs this again. ~/.cargo/bin comes onto PATH from
+    # zsh/path-linux-gnu. Idempotent.
+    - [install-scripts/install-rust-zephyr.sh, Installing Rust for Zephyr]
 
 - sudo:
   - shell:

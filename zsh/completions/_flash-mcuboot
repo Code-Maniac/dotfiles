@@ -1,0 +1,7 @@
+#compdef flash-mcuboot
+
+# Completes the MCUboot images (*.bin) in ~/.chainOfTrustBeta.
+
+_arguments \
+  '(- *)-h[show usage]' \
+  '1:image:{compadd -- $HOME/.chainOfTrustBeta/*.bin(N:t)}'

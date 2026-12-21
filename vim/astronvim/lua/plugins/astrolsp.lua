@@ -89,7 +89,15 @@ return {
           -- the rest of the autocmd options (:h nvim_create_autocmd)
           desc = "Refresh codelens (buffer)",
           callback = function(args)
-            if require("astrolsp").config.features.codelens then vim.lsp.codelens.enable(true, { bufnr = args.buf }) end
+            if not require("astrolsp").config.features.codelens then return end
+            -- codelens.enable is 0.12+; the container's distro nvim is 0.11, which
+            -- only has refresh. Without the fallback every InsertLeave/BufEnter in a
+            -- code-lens buffer (rust-analyzer's) errors.
+            if vim.lsp.codelens.enable then
+              vim.lsp.codelens.enable(true, { bufnr = args.buf })
+            else
+              vim.lsp.codelens.refresh { bufnr = args.buf }
+            end
           end,
         },
       },

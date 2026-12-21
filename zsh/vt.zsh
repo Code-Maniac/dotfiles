@@ -1,32 +1,63 @@
 # Helpers for working inside the SDKZ container. Sourced from zshrc only when
 # SDKZ_IMAGE_VERSION is set, so these never appear on the host.
 
-# Locates the workspace's apps directory: the apps folder beside west.yml in the
-# manifest repo. Requiring west.yml skips repos cloned under apps that carry
-# their own apps folder (sdkz_sales_demo/apps/marine), which would otherwise be
-# found first. Walks up from the current directory, so it works from anywhere
-# inside the manifest repo, and falls back to the one workspace folder under the
-# west topdir for the rest of the workspace. Used by vtbuild and its completion.
+# The workspace's apps directory: the apps folder at the west topdir, where the
+# container mounts the host's apps. Not the manifest repo's own apps folder,
+# which holds only the apps committed with it. Used by app, vtbuild and op.
 vt-apps-dir() {
-  local dir=$PWD
-  while [[ $dir != / ]]; do
-    [[ -d $dir/apps && -f $dir/west.yml ]] && { print -r -- $dir/apps; return 0 }
-    dir=${dir:h}
-  done
-
   local topdir
   topdir=$(west topdir 2>/dev/null) || return 1
-  local -a found=($topdir/*/apps(N/e+'[[ -f $REPLY:h/west.yml ]]'+))
-  (( $#found )) && { print -r -- $found[1]; return 0 }
+  [[ -d $topdir/apps ]] || return 1
+  print -r -- $topdir/apps
+}
+
+# Every west project that is cloned, one "name abspath" per line. --all so a
+# project that is inactive but cloned is still found; one that was never cloned
+# has no directory and is left out.
+_vt-projects() {
+  local line
+  for line in ${(f)"$(west list --all -f '{name} {abspath}' 2>/dev/null)"}; do
+    [[ -d ${line#* } ]] && print -r -- $line
+  done
+}
+
+# vt-project-dir <name> - where the named west project is cloned.
+vt-project-dir() {
+  local line
+  for line in ${(f)"$(_vt-projects)"}; do
+    [[ ${line%% *} == $1 ]] && { print -r -- ${line#* }; return 0 }
+  done
   return 1
 }
 
-# The workspace's modules directory, which sits beside apps.
-vt-modules-dir() {
-  local apps
-  apps=$(vt-apps-dir) || return 1
-  [[ -d ${apps:h}/modules ]] || return 1
-  print -r -- ${apps:h}/modules
+# The root of the west project the current directory is in. Projects nest
+# (sdkz_ct2klib_pub sits inside sdkz_ct2klib_priv), so the deepest one wins.
+_vt-current-project-dir() {
+  local line dir best=""
+  for line in ${(f)"$(_vt-projects)"}; do
+    dir=${line#* }
+    [[ $PWD == $dir || $PWD == $dir/* ]] && (( ${#dir} > ${#best} )) && best=$dir
+  done
+  [[ -n $best ]] && print -r -- $best
+}
+
+# Every sample in the workspace, one "project abspath" per line: each directory
+# directly inside the samples folder at the root of a cloned west project.
+_vt-samples() {
+  local line dir
+  for line in ${(f)"$(_vt-projects)"}; do
+    for dir in ${line#* }/samples/*(/N); do
+      print -r -- "${line%% *} $dir"
+    done
+  done
+}
+
+# MCUboot's Zephyr application, which app offers as `mcuboot`.
+vt-mcuboot-app-dir() {
+  local dir
+  dir=$(vt-project-dir mcuboot) || return 1
+  [[ -d $dir/boot/zephyr ]] || return 1
+  print -r -- $dir/boot/zephyr
 }
 
 _vt-cd-under() {
@@ -42,10 +73,69 @@ _vt-cd-under() {
   cd -- $root${name:+/$name}
 }
 
-# mod [name] / app [name] - cd into a workspace module or app, or into the
-# modules / apps folder itself when no name is given.
-mod() { _vt-cd-under mod "$(vt-modules-dir)" $1 }
-app() { _vt-cd-under app "$(vt-apps-dir)" $1 }
+# app [name] - cd into an app, or into the apps folder itself when no name is
+# given. `app mcuboot` goes to MCUboot's Zephyr application
+# (bootloader/mcuboot/boot/zephyr), unless an app of that name exists.
+app() {
+  local apps
+  apps=$(vt-apps-dir)
+  if [[ $1 == mcuboot && ! -d $apps/mcuboot ]]; then
+    local dir
+    dir=$(vt-mcuboot-app-dir) || { print -u2 "app: mcuboot's boot/zephyr is not in this workspace"; return 1 }
+    cd -- $dir
+    return
+  fi
+  _vt-cd-under app "$apps" $1
+}
+
+# mod [project] - cd into a cloned west project by its west name, or with none
+# given, to the root of the project the current directory is in.
+mod() {
+  local dir
+  if [[ -z $1 ]]; then
+    dir=$(_vt-current-project-dir)
+    [[ -n $dir ]] || { print -u2 "mod: not inside a west project"; return 1 }
+  else
+    dir=$(vt-project-dir $1) || { print -u2 "mod: no cloned west project '$1'"; return 1 }
+  fi
+  cd -- $dir
+}
+
+# sample [[project/]name] - cd into a sample: a directory inside the samples
+# folder at the root of any cloned west project. A name that more than one
+# project has is listed, and project/name picks one. With no name given, cd to
+# the samples folder of the project the current directory is in.
+sample() {
+  if [[ -z $1 ]]; then
+    local proj
+    proj=$(_vt-current-project-dir)
+    if [[ -z $proj || ! -d $proj/samples ]]; then
+      print -u2 "sample: not inside a west project with a samples folder"
+      return 1
+    fi
+    cd -- $proj/samples
+    return
+  fi
+
+  local want=$1 project="" line
+  [[ $want == */* ]] && { project=${want%%/*}; want=${want#*/} }
+  local -a matches
+  for line in ${(f)"$(_vt-samples)"}; do
+    [[ ${${line#* }:t} == $want ]] || continue
+    [[ -z $project || ${line%% *} == $project ]] && matches+=($line)
+  done
+
+  if (( ! $#matches )); then
+    print -u2 "sample: no sample '$1'"
+    return 1
+  fi
+  if (( $#matches > 1 )); then
+    print -u2 "sample: '$want' is in ${#matches} projects, give one as project/name:"
+    for line in $matches; do print -u2 "  ${line%% *}/$want"; done
+    return 1
+  fi
+  cd -- ${matches[1]#* }
+}
 
 # td - cd to the west topdir. ws - cd to the manifest repo (sdkz_workspace_priv),
 # found by its role rather than its folder name.
@@ -172,4 +262,27 @@ vtbuild() {
 
   cp $build_dir/compile_commands.json $topdir/compile_commands.json || return $?
   print "exported compile_commands.json -> $topdir/compile_commands.json"
+}
+
+# west-checkout-manifest-branches [project...] - put each project on a local
+# branch named after its manifest revision, instead of the detached HEAD that
+# `west update` leaves. Projects whose revision is not a branch on the remote
+# (SHAs, tags, the manifest repo itself) are left detached.
+#
+# The branch is created at manifest-rev, so the working tree does not move. West
+# fetches only manifest-rev and creates no origin/<branch> refs, so the remote
+# branch is fetched into origin/<branch> and set as upstream, making plain
+# git pull / git push work. A local branch that already exists is switched to as
+# it stands, never reset. With no projects given, every active project is done.
+west-checkout-manifest-branches() {
+  west forall -c '
+    rev=$WEST_PROJECT_REVISION
+    if git ls-remote --exit-code --heads "$WEST_PROJECT_URL" "$rev" >/dev/null 2>&1; then
+      git switch -q "$rev" 2>/dev/null || git switch -q -c "$rev" manifest-rev || exit 1
+      git fetch -q "$WEST_PROJECT_URL" "$rev:refs/remotes/origin/$rev" \
+        && git branch -q -u "origin/$rev"
+      echo "$WEST_PROJECT_NAME: on $rev"
+    else
+      echo "$WEST_PROJECT_NAME: $rev is not a branch, left detached"
+    fi' "$@"
 }

@@ -1,15 +1,31 @@
-#compdef mod app
+#compdef mod app sample
 
-# Completion for the mod and app helpers in zsh/vt.zsh.
-
-local dir
-case $service in
-  mod) (( $+functions[vt-modules-dir] )) && dir=$(vt-modules-dir 2>/dev/null) ;;
-  app) (( $+functions[vt-apps-dir] )) && dir=$(vt-apps-dir 2>/dev/null) ;;
-esac
-
-[[ -n $dir ]] || return 1
+# Completion for the mod, app and sample helpers in zsh/vt.zsh.
 
 local -a names
-names=(${dir}/*(/N:t))
+local line dir
+case $service in
+  app)
+    (( $+functions[vt-apps-dir] )) || return 1
+    dir=$(vt-apps-dir 2>/dev/null) && names=(${dir}/*(/N:t))
+    vt-mcuboot-app-dir &>/dev/null && names+=('mcuboot:bootloader/mcuboot/boot/zephyr')
+    ;;
+  mod)
+    # west names, described by where each is cloned
+    (( $+functions[_vt-projects] )) || return 1
+    local top=$(west topdir 2>/dev/null)
+    for line in ${(f)"$(_vt-projects)"}; do
+      names+=("${line%% *}:${${line#* }#$top/}")
+    done
+    ;;
+  sample)
+    # sample names, described by the project they are in
+    (( $+functions[_vt-samples] )) || return 1
+    for line in ${(f)"$(_vt-samples)"}; do
+      names+=("${${line#* }:t}:${line%% *}")
+    done
+    ;;
+esac
+
+(( $#names )) || return 1
 _describe -t $service $service names

@@ -47,6 +47,8 @@
     clang,
     clang-format,
     clang-tidy,
+    # shell script formatter, run through none-ls (vim/astronvim/lua/plugins/none-ls.lua)
+    shfmt,
     { linux: valgrind },
     { apt: gnome-tweak-tool, dnf: gnome-tweak-tool, require_gui: true },
     bmap-tools,

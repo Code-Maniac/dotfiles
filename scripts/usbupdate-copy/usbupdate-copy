@@ -1,0 +1,83 @@
+#!/bin/bash
+
+MEDIA_DIR="/run/media"
+
+help()
+{
+    echo "Usage:" "$(basename "${BASH_SOURCE[0]}")" "[--manu] [--eject] APP_DIR USB_NAME"
+    echo "Copy an app's USB update package to the USB stick USB_NAME in ${MEDIA_DIR}/*"
+    echo "The package is APP_DIR/usb_update, or APP_DIR/build/usb_update if that is missing"
+    echo "  --manu   use usb_full_update (the manufacturing package) instead"
+    echo "  --eject  eject the stick afterwards, ready to pull out"
+}
+
+PACKAGE="usb_update"
+EJECT=false
+ARGS=()
+for arg in "$@"; do
+    case ${arg} in
+        -h|--help)
+            help
+            exit;;
+        --manu)
+            PACKAGE="usb_full_update";;
+        --eject)
+            EJECT=true;;
+        *)
+            ARGS+=("${arg}");;
+    esac
+done
+
+if [[ ${#ARGS[@]} -ne 2 ]]; then
+    help
+    exit 1
+fi
+
+APP_DIR=${ARGS[0]}
+USB_NAME=${ARGS[1]}
+
+if [[ ! -d ${APP_DIR} ]]; then
+    echo "${APP_DIR} is not a directory"
+    exit 1
+fi
+
+# the source tree for workspace apps, the build directory for everything else
+SRC="${APP_DIR}/${PACKAGE}"
+if [[ ! -d ${SRC} ]]; then
+    SRC="${APP_DIR}/build/${PACKAGE}"
+fi
+if [[ ! -d ${SRC} ]]; then
+    echo "No ${PACKAGE} in ${APP_DIR} or ${APP_DIR}/build"
+    exit 1
+fi
+
+shopt -s nullglob
+USBS=("${MEDIA_DIR}"/*/"${USB_NAME}"/)
+if [[ ${#USBS[@]} -eq 0 ]]; then
+    echo "No USB stick called ${USB_NAME} in ${MEDIA_DIR}/*"
+    for usb in "${MEDIA_DIR}"/*/*/; do
+        echo "  $(basename "${usb}")"
+    done
+    exit 1
+fi
+if [[ ${#USBS[@]} -gt 1 ]]; then
+    echo "More than one USB stick called ${USB_NAME}:"
+    printf "  %s\n" "${USBS[@]}"
+    exit 1
+fi
+DST=${USBS[0]%/}
+
+echo "Copying ${SRC} to ${DST}"
+cp -rv -- "${SRC}"/. "${DST}"/ || exit 1
+
+# make sure it is all on the stick before it gets pulled out
+echo "Syncing"
+sync -f "${DST}"
+
+# What the eject button in Files does: unmount, then eject. Through GVfs, so it
+# needs no root, but it has to run on the host - /run/media is the host's
+# automount, and a container only sees a bind mount of it.
+if ${EJECT}; then
+    echo "Ejecting ${DST}"
+    gio mount --eject "${DST}" || exit 1
+fi

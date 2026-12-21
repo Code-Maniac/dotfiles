@@ -1,0 +1,4 @@
+#!/bin/bash
+
+cp ./usbupdate-copy /usr/local/bin/usbupdate-copy
+chmod 755 /usr/local/bin/usbupdate-copy

@@ -3,7 +3,7 @@
 # Completion for the op helper in zsh/op.zsh.
 #
 # The candidates follow where op will look: ~/projects on the host, the
-# workspace's apps and modules inside the container, every west project name
+# workspace's apps and cloned west projects inside the container, every west project name
 # once --west is on the line, and every sample once --sample is. Without the container helpers from vt.zsh there is
 # nothing to offer for the container case, so it offers nothing rather than
 # guessing at paths.
@@ -30,11 +30,12 @@ _op_projects() {
     return
   fi
 
-  local dir
-  for dir in "$(vt-apps-dir 2>/dev/null)" "$(vt-modules-dir 2>/dev/null)"; do
-    [[ -n $dir ]] && names+=(${dir}/*(/N:t))
+  local dir line
+  dir=$(vt-apps-dir 2>/dev/null) && names+=(${dir}/*(/N:t))
+  for line in ${(f)"$(_vt-projects 2>/dev/null)"}; do
+    names+=(${line%% *})
   done
-  _describe -t projects 'app or module' names
+  _describe -t projects 'app or west project' names
 }
 
 _arguments \

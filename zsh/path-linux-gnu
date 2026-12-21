@@ -4,3 +4,4 @@
 /usr/local/bin/lint
 /usr/local/bin/lint/config
 $HOME/.local/bin
+$HOME/.cargo/bin
