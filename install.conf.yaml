@@ -108,6 +108,11 @@
       description: Install bottom
       stdin: true
       stdout: true
+    -
+      command: scripts/gig/install
+      description: Install gig
+      stdin: true
+      stdout: true
     - [cat oe/site.conf.sed | sed 's@~@'"$HOME"'@g' > oe/site.conf, Replace ~ in yocto site.conf]
     # Accepts the SDKZ EULA on your behalf. Without the marker, C4.3_workspace's
     # eula.cmake puts up a whiptail dialog mid-build, which leaves the terminal's

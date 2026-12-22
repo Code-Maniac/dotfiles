@@ -20,9 +20,6 @@
 [submodule "scripts/roll"]
 	path = scripts/roll
 	url = https://github.com/code-maniac/roll
-[submodule "scripts/gitignore"]
-	path = scripts/gitignore
-	url = https://github.com/code-maniac/gitignore
 [submodule "jetbrainsmono"]
 	path = jetbrainsmono
 	url = https://github.com/JetBrains/JetBrainsMono
@@ -53,3 +50,6 @@
 [submodule "zsh/zsh-completions"]
 	path = zsh/zsh-completions
 	url = https://github.com/zsh-users/zsh-completions
+[submodule "scripts/gig"]
+	path = scripts/gig
+	url = https://github.com/code-maniac/gig
